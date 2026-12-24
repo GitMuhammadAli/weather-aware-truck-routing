@@ -141,6 +141,10 @@ class RecommendationTest(SimpleTestCase):
         self.assertEqual(self.best((0, 5, 5, 1.0, 100), (0, 5, 5, 0.5, 9000)), 1)
         self.assertEqual(self.best((0, 5, 5, 0.5, 9000), (0, 5, 5, 0.5, 100)), 1)
 
+    def test_a_small_risk_difference_still_beats_time(self):
+        self.assertEqual(self.best((0, 0, 0, 0.11, 100), (0, 0, 0, 0.05, 9000)), 1)
+        self.assertEqual(self.best((0, 0, 0, 0.051, 9000), (0, 0, 0, 0.049, 100)), 1)
+
     def test_no_travel_loses_to_any_open_route(self):
         self.assertEqual(self.best((1, 0, 0, 0.1, 100), (0, 300, 90, 2.9, 9000)), 1)
 

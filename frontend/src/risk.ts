@@ -28,9 +28,9 @@ export function severity(layer: HeatLayer, value: number, edges: number[]): numb
 
 /** Heatmap colours along the 0 to 5 scale: [position, r, g, b, opacity]. */
 const STOPS = [
-  [0, 31, 157, 107, 0.06],
-  [0.9, 31, 157, 107, 0.4],
-  [1.3, 245, 201, 58, 0.68],
+  [0, 31, 157, 107, 0],
+  [0.9, 31, 157, 107, 0.24],
+  [1.3, 245, 201, 58, 0.66],
   [2.4, 232, 105, 11, 0.76],
   [3.4, 173, 15, 53, 0.8],
   [4.4, 58, 20, 88, 0.86],
@@ -44,7 +44,3 @@ export function heatColor(position: number): [number, number, number, number] {
   const t = (p - a[0]) / (b[0] - a[0])
   return [1, 2, 3, 4].map((k) => a[k] + (b[k] - a[k]) * t) as [number, number, number, number]
 }
-
-export const legendGradient = `linear-gradient(90deg, ${STOPS.map(
-  ([at, r, g, b, alpha]) => `rgb(${r} ${g} ${b} / ${alpha}) ${at * 20}%`,
-).join(', ')})`

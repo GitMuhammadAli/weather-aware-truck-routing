@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { fetchHeatmap, fetchPlan } from './api'
-import { ForecastDock } from './components/ForecastDock'
+import { ForecastBar } from './components/ForecastBar'
 import { RouteList } from './components/RouteList'
 import { TripForm } from './components/TripForm'
 import type { HeatCell, HeatLayer, Plan, Trip } from './types'
@@ -86,9 +86,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="panel">
-        <header className="brand">
-          <h1>Weather-aware truck routing</h1>
-        </header>
+        <h1>Weather-aware truck routing</h1>
         <TripForm onSubmit={compare} loading={loading} hasPlan={plan !== null} />
         <div className="results" aria-live="polite" aria-busy={loading}>
           {error && (
@@ -97,10 +95,7 @@ export default function App() {
             </p>
           )}
           {loading && (
-            <div className="working">
-              <span className="working-road" />
-              Finding three truck routes and checking the weather at each arrival time.
-            </div>
+            <p className="working">Finding routes and checking the weather along each one.</p>
           )}
           {plan && trip && !loading && (
             <RouteList
@@ -125,7 +120,7 @@ export default function App() {
           />
         </Suspense>
         {plan && (
-          <ForecastDock
+          <ForecastBar
             plan={plan}
             route={plan.routes[selected]}
             ready={heat !== null}

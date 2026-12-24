@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
+from time import monotonic
 
 from django.core.cache import cache
 
@@ -25,6 +26,8 @@ OSRM_URL = "https://router.project-osrm.org"
 VALHALLA_MAX_MILES = 930  # 1,500 km, measured in a straight line
 ROUTE_COUNT = 3
 CACHE_SECONDS = 6 * 3600
+INCOMPLETE_CACHE_SECONDS = 60
+DETOUR_BUDGET_SECONDS = 15
 
 TRACTOR_TRAILER_EMPTY_LB = 35_000
 TONNES_PER_LB = 0.000453592
@@ -250,6 +253,7 @@ def is_distinct(candidate: Route, others: list[Route]) -> bool:
 
 def three_routes(provider: Callable, origin: Point, destination: Point, load_lb: float):
     """The provider's own alternatives, topped up with routes through a via point."""
+    started = monotonic()
     routes: list[Route] = []
     for route in provider([origin, destination], load_lb):
         if is_distinct(route, routes):
@@ -265,7 +269,7 @@ def three_routes(provider: Callable, origin: Point, destination: Point, load_lb:
             return []
 
     for fraction in (0.15, 0.3):
-        if len(routes) >= ROUTE_COUNT:
+        if len(routes) >= ROUTE_COUNT or monotonic() - started > DETOUR_BUDGET_SECONDS:
             break
         with ThreadPoolExecutor(2) as pool:
             found = [r for batch in pool.map(detour, (fraction, -fraction)) for r in batch]
@@ -289,5 +293,7 @@ def find_routes(origin: Point, destination: Point, load_lb: float) -> tuple[list
         result = three_routes(osrm_routes, origin, destination, load_lb), False
     if not result[0]:
         raise ProviderError(ROUTING_FAILED)
-    cache.set(key, result, CACHE_SECONDS)
+    # Fewer than three can mean a provider was slow, so try again soon.
+    complete = len(result[0]) == ROUTE_COUNT
+    cache.set(key, result, CACHE_SECONDS if complete else INCOMPLETE_CACHE_SECONDS)
     return result

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { afterDeparture, dayTime } from '../format'
-import { legendGradient, RISKS, UNITS } from '../risk'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { afterDeparture, dayTime, tickLabel } from '../format'
+import { truckMile } from '../geo'
+import { RISKS, UNITS } from '../risk'
 import type { HeatLayer, Plan, Route } from '../types'
 
 const HOURS = 48
+const TICK_HOURS = 6
 const PLAY_HOURS_PER_SECOND = 4
 const LAYERS: { id: HeatLayer; name: string }[] = [
   { id: 'risk', name: 'Risk' },
@@ -23,7 +25,7 @@ interface Props {
   onHour: (hour: number) => void
 }
 
-export function ForecastDock(props: Props) {
+export function ForecastBar(props: Props) {
   const { plan, route, ready, delayed, layer, onLayer, hour, onHour } = props
   const [playing, setPlaying] = useState(false)
   const current = useRef(hour)
@@ -45,29 +47,31 @@ export function ForecastDock(props: Props) {
     return () => cancelAnimationFrame(frame)
   }, [playing, onHour])
 
+  const track = useMemo(() => tripTrack(route), [route])
   const now = dayTime(afterDeparture(plan.departure, Math.round(hour)))
   const arrived = hour * 3600 >= route.seconds
+  const truck = arrived
+    ? 'Truck has arrived'
+    : `Truck at mile ${Math.round(truckMile(route, hour * 3600))}`
+  const status = delayed
+    ? 'Weather service is busy, trying again'
+    : ready
+      ? truck
+      : 'Loading the forecast'
+
   return (
-    <section className="dock" aria-label="Weather forecast on the map">
-      <div className="dock-top">
-        <div className="segmented" role="group" aria-label="Weather shown on the map">
+    <section className="forecast" aria-label="Weather forecast on the map">
+      <div className="forecast-head">
+        <div className="layers" role="group" aria-label="Weather shown on the map">
           {LAYERS.map(({ id, name }) => (
             <button key={id} type="button" aria-pressed={layer === id} onClick={() => onLayer(id)}>
               {name}
             </button>
           ))}
         </div>
+        <Legend layer={layer} edges={layer === 'risk' ? null : plan.thresholds[layer]} />
         <p className="now">
-          <strong>{now}</strong>
-          <span>
-            {delayed
-              ? 'Weather service is busy, trying again'
-              : !ready
-                ? 'Loading the forecast'
-                : arrived
-                  ? 'truck has arrived'
-                  : `${Math.round(hour)} h after departure`}
-          </span>
+          <strong>{now}</strong> {status}
         </p>
       </div>
       <div className="timeline">
@@ -96,38 +100,46 @@ export function ForecastDock(props: Props) {
             step={0.25}
             value={hour}
             aria-label="Hours after departure"
-            aria-valuetext={`${now}, ${Math.round(hour)} hours after departure`}
+            aria-valuetext={`${now}, ${Math.round(hour)} hours after departure. ${status}`}
             onChange={(event) => {
               setPlaying(false)
               onHour(Number(event.target.value))
             }}
-            style={{ '--done': `${(hour / HOURS) * 100}%` } as React.CSSProperties}
+            style={{ '--track': track } as React.CSSProperties}
           />
           <div className="ticks" aria-hidden="true">
-            {[0, 12, 24, 36, 48].map((h) => (
-              <span key={h}>{h ? `+${h} h` : 'Departure'}</span>
+            {Array.from({ length: HOURS / TICK_HOURS + 1 }, (_, i) => (
+              <span key={i}>{tickLabel(plan.departure, i * TICK_HOURS)}</span>
             ))}
           </div>
         </div>
       </div>
-      <Legend layer={layer} edges={layer === 'risk' ? null : plan.thresholds[layer]} />
     </section>
   )
+}
+
+/** The slider track doubles as the trip: the chosen route's risk while driving, grey after arrival. */
+function tripTrack({ checkpoints, seconds }: Route): string {
+  const at = (s: number) => `${Math.min((s / 3600 / HOURS) * 100, 100).toFixed(2)}%`
+  const stops = checkpoints.map((c, i) => {
+    const from = i ? (checkpoints[i - 1].seconds + c.seconds) / 2 : 0
+    const to = i < checkpoints.length - 1 ? (c.seconds + checkpoints[i + 1].seconds) / 2 : seconds
+    return `${RISKS[c.risk].color} ${at(from)} ${at(to)}`
+  })
+  return `linear-gradient(90deg, ${stops.join(', ')}, #d5dbe0 ${at(seconds)})`
 }
 
 function Legend({ layer, edges }: { layer: HeatLayer; edges: number[] | null }) {
   const unit = layer === 'risk' ? '' : UNITS[layer]
   return (
-    <div className="legend">
-      <div className="ramp" style={{ background: legendGradient }} />
-      <div className="levels">
-        {RISKS.map(({ name }, i) => (
-          <span key={name}>
-            <b>{name}</b>
-            {edges && <small>{i ? `${edges[i - 1]}+` : `under ${edges[0]} ${unit}`}</small>}
-          </span>
-        ))}
-      </div>
-    </div>
+    <ul className="legend" aria-label="Map colours">
+      {RISKS.map(({ name, color }, i) => (
+        <li key={name}>
+          <i style={{ background: color }} />
+          {name}
+          {edges && <span>{i ? `${edges[i - 1]}+` : `<${edges[0]} ${unit}`}</span>}
+        </li>
+      ))}
+    </ul>
   )
 }

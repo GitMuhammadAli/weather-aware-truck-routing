@@ -67,7 +67,7 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
     // Towns and cities only (feature codes PPL...), not airports or lakes.
     .filter((r) => ['US', 'CA', 'MX'].includes(r.country_code ?? '') && r.feature_code?.startsWith('PPL'))
     .map((r) => ({
-      label: [r.name, r.admin1].filter(Boolean).join(', '),
+      label: [r.name.replace(' Metropolitan Area', ''), r.admin1].filter(Boolean).join(', '),
       lat: r.latitude,
       lon: r.longitude,
     }))

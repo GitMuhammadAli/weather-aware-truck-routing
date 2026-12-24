@@ -60,7 +60,7 @@ average risk, shortest time.
 | A value on a shared edge, such as 0.25 in/hr of rain | The higher level, because it is safer |
 | Exactly 1.00 in/hr rain or 3.0 in/hr snow | Severe. The brief says No Travel is *above* these |
 | Where No Travel fits in the ranking | Before Severe. If all three routes have a No Travel stretch, nothing is recommended |
-| Tiny differences | Miles are compared as whole miles and average risk to one decimal, so sampling noise does not beat hours of driving |
+| Rounding | Routes are compared on the numbers the page shows: whole miles and average risk to two decimals. The page also says how much longer the safer route takes |
 | Which wind | Sustained wind sets the risk. Gusts are shown at each checkpoint |
 | Which hour of rain and snow | Forecast totals cover the hour that *ends* at their timestamp, so a 14:20 arrival uses the 15:00 value |
 | Time zones | Departure is local time at the origin. Each ETA is local time at that checkpoint |

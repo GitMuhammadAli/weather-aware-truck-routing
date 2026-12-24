@@ -29,3 +29,15 @@ export function localInput(days: number, hour?: number): string {
   if (hour !== undefined) date.setHours(hour, 0, 0, 0)
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 }
+
+const HOUR = new Intl.DateTimeFormat('en-US', { hour: 'numeric', timeZone: 'UTC' })
+const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' })
+
+/** "Fri 6 AM" for the first tick and on every new day, otherwise just "12 PM". */
+export function tickLabel(departure: string, hours: number): string {
+  const [now, before] = [hours, hours - 6].map(
+    (h) => new Date(`${afterDeparture(departure, Math.max(h, 0))}Z`),
+  )
+  const newDay = hours === 0 || DAY.format(now) !== DAY.format(before)
+  return newDay ? `${DAY.format(now)} ${HOUR.format(now)}` : HOUR.format(now)
+}

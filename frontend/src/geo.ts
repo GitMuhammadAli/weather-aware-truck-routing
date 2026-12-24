@@ -31,19 +31,21 @@ export function decodePolyline(text: string): LonLat[] {
 export const flatDistance = (a: LonLat, b: LonLat) =>
   Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1])
 
-/** Where the truck is, `seconds` after departure. */
-export function truckPosition(route: Route, paths: LonLat[][], seconds: number): LonLat {
-  const stops = route.checkpoints
-  const next = stops.findIndex((c) => c.seconds > seconds)
-  if (next === -1) return paths.at(-1)!.at(-1)!
-  if (next === 0) return paths[0][0]
-  const [a, b] = [stops[next - 1], stops[next]]
-  const share = (seconds - a.seconds) / (b.seconds - a.seconds)
-  const mile = a.mile + (b.mile - a.mile) * share
+/** How far the truck has driven, `seconds` after departure. */
+export function truckMile({ checkpoints, seconds: total }: Route, seconds: number): number {
+  const next = checkpoints.findIndex((c) => c.seconds > seconds)
+  if (seconds >= total || next === -1) return checkpoints.at(-1)!.mile
+  if (next === 0) return 0
+  const [a, b] = [checkpoints[next - 1], checkpoints[next]]
+  return a.mile + ((b.mile - a.mile) * (seconds - a.seconds)) / (b.seconds - a.seconds)
+}
+
+/** The point on the map at a distance from the start. `paths` holds one stretch per checkpoint. */
+export function pointAtMile({ checkpoints }: Route, paths: LonLat[][], mile: number): LonLat {
   // Each checkpoint owns the road up to halfway to its neighbours.
-  const index = share < 0.5 ? next - 1 : next
-  const start = index === 0 ? 0 : (stops[index - 1].mile + stops[index].mile) / 2
-  return pointAlong(paths[index], Math.min((mile - start) / stops[index].stretch, 1))
+  const startOf = (i: number) => (i ? (checkpoints[i - 1].mile + checkpoints[i].mile) / 2 : 0)
+  const index = checkpoints.findLastIndex((_, i) => startOf(i) <= mile)
+  return pointAlong(paths[index], Math.min((mile - startOf(index)) / checkpoints[index].stretch, 1))
 }
 
 function pointAlong(path: LonLat[], share: number): LonLat {

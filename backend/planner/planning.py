@@ -49,13 +49,13 @@ class Score:
 
     @property
     def rank(self) -> tuple:
-        # Rounded, so a sampling difference of half a mile never beats hours of driving.
+        # Rounded to what the page shows, so the choice always matches the visible numbers.
         # No Travel comes first: a closed route must lose to any open one.
         return (
             round(self.no_travel_miles),
             round(self.severe_miles),
             round(self.high_miles),
-            round(self.average_risk, 1),
+            round(self.average_risk, 2),
             round(self.seconds / 60),
         )
 
@@ -122,7 +122,7 @@ def recommend(scores: list[Score]) -> tuple[int | None, str]:
         f"Fewest Severe miles: {best.severe_miles:.0f}, next best {runner_up.severe_miles:.0f}.",
         f"Fewest High miles: {best.high_miles:.0f}, next best {runner_up.high_miles:.0f}.",
         f"Lowest average risk: {best.average_risk:.2f}, next best {runner_up.average_risk:.2f}.",
-        "Risk is about equal to the next best route, and this one is faster.",
+        "Risk is equal to the next best route, and this one is faster.",
         "Risk and travel time are equal to the next best route.",
     )
     differs = [a != b for a, b in zip(best.rank, runner_up.rank, strict=True)]

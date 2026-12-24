@@ -9,6 +9,10 @@ from urllib3.util import Retry
 
 log = logging.getLogger(__name__)
 
+# Seconds to connect and to answer. Normal answers take under 5 seconds. Giving up early
+# leaves time for the fallback provider within one 60 second request.
+TIMEOUT = (4, 9)
+
 
 class ProviderError(Exception):
     """A routing or weather provider failed. The message is safe to show a user."""
@@ -21,7 +25,8 @@ session.mount(
     HTTPAdapter(
         pool_maxsize=16,
         max_retries=Retry(
-            total=3,
+            total=2,
+            read=0,  # a stalled server is not asked again, see TIMEOUT
             backoff_factor=0.5,
             status_forcelist=(429, 500, 502, 503, 504),
             allowed_methods=None,
@@ -34,7 +39,7 @@ session.mount(
 
 def fetch_json(method: str, url: str, user_message: str, **kwargs):
     try:
-        response = session.request(method, url, timeout=(5, 20), **kwargs)
+        response = session.request(method, url, timeout=TIMEOUT, **kwargs)
         response.raise_for_status()
         return response.json()
     except requests.RequestException as error:

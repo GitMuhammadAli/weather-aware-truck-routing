@@ -13,7 +13,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Focus } from '../App'
 import { dayTime } from '../format'
-import { decodePolyline, labelPosition, truckPosition, type LonLat } from '../geo'
+import { decodePolyline, labelPosition, pointAtMile, truckMile, type LonLat } from '../geo'
 import { createHeatField } from '../heatField'
 import { riskName, RISKS, routeLetter } from '../risk'
 import type { Feature, FeatureCollection } from 'geojson'
@@ -76,7 +76,8 @@ export default function RouteMap(props: Props) {
       addRouteLayers(instance)
       // On phones the open credits cover the map. They stay one tap away.
       if (instance.getContainer().clientWidth < 700) {
-        instance.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
+        const credits = instance.getContainer().querySelector('.maplibregl-compact-show')
+        credits?.classList.remove('maplibregl-compact-show')
       }
       setMap(instance)
     })
@@ -154,13 +155,13 @@ export default function RouteMap(props: Props) {
     const points = paths.flat(2)
     const lons = points.map((p) => p[0])
     const lats = points.map((p) => p[1])
-    const wide = map.getContainer().clientWidth > 700
+    map.resize() // the forecast bar has just taken some of the height
     map.fitBounds(
       [
         [min(lons), min(lats)],
         [max(lons), max(lats)],
       ],
-      { padding: { top: 50, bottom: wide ? 220 : 40, left: 50, right: 50 }, duration: 900 },
+      { padding: 45, duration: 900 },
     )
     const ends = [paths[0][0][0], paths[0].at(-1)!.at(-1)!]
     const markers = ends.map((at, i) => addMarker(map, at, `end ${i ? 'finish' : 'start'}`, ''))
@@ -198,7 +199,9 @@ export default function RouteMap(props: Props) {
   }, [map, plan, paths])
   useEffect(() => {
     if (map && plan) {
-      truck.current?.setLngLat(truckPosition(plan.routes[selected], paths[selected], hour * 3600))
+      const route = plan.routes[selected]
+      const mile = truckMile(route, hour * 3600)
+      truck.current?.setLngLat(pointAtMile(route, paths[selected], mile))
     }
   }, [map, plan, paths, selected, hour])
 
@@ -264,9 +267,9 @@ function addRouteLayers(map: MapLibre) {
   line('roads-idle-edge', '#fff', 6)
   line('roads-idle', riskColor, 3, 0.75)
   dots('checkpoints-idle', 3.5, 1)
-  line('roads-active-edge', '#05313b', 9)
-  line('roads-active', riskColor, 5.5)
-  dots('checkpoints-active', 7, 2)
+  line('roads-active-edge', '#17212b', 8)
+  line('roads-active', riskColor, 5)
+  dots('checkpoints-active', 6, 1.5)
   line('roads-hit', '#000', 18, 0)
 }
 

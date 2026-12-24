@@ -6,8 +6,8 @@ import { PlaceInput } from './PlaceInput'
 const INTERVALS: Interval[] = [10, 25, 50]
 
 const EXAMPLE: Record<'origin' | 'destination', Place> = {
-  origin: { label: 'Chicago, Illinois', lat: 41.87556, lon: -87.62442 },
-  destination: { label: 'Denver, Colorado', lat: 39.73924, lon: -104.98486 },
+  origin: { label: 'Billings, Montana', lat: 45.78329, lon: -108.50069 },
+  destination: { label: 'Cheyenne, Wyoming', lat: 41.13998, lon: -104.82025 },
 }
 
 interface Props {
@@ -41,10 +41,10 @@ export function TripForm({ onSubmit, loading, hasPlan }: Props) {
         submit(interval)
       }}
     >
-      <PlaceInput label="Origin" value={origin} onChange={setOrigin} />
-      <PlaceInput label="Destination" value={destination} onChange={setDestination} />
-      <div className="field">
-        <label htmlFor="departure">Departure, origin local time</label>
+      <PlaceInput label="From" value={origin} onChange={setOrigin} />
+      <PlaceInput label="To" value={destination} onChange={setDestination} />
+      <div className="field departure">
+        <label htmlFor="departure">Departure (origin time)</label>
         <input
           id="departure"
           type="datetime-local"
@@ -56,7 +56,7 @@ export function TripForm({ onSubmit, loading, hasPlan }: Props) {
         />
       </div>
       <div className="field">
-        <label htmlFor="load">Load weight, lb</label>
+        <label htmlFor="load">Load (lb)</label>
         <input
           id="load"
           type="number"
@@ -69,8 +69,8 @@ export function TripForm({ onSubmit, loading, hasPlan }: Props) {
           onChange={(event) => setLoad(event.target.value)}
         />
       </div>
-      <fieldset className="segmented">
-        <legend>Check the weather every</legend>
+      <fieldset>
+        <legend>Check weather every</legend>
         {INTERVALS.map((value) => (
           <label key={value}>
             <input
@@ -82,12 +82,12 @@ export function TripForm({ onSubmit, loading, hasPlan }: Props) {
                 if (hasPlan) submit(value)
               }}
             />
-            <span>{value} mi</span>
+            {value} mi
           </label>
         ))}
       </fieldset>
       <button className="primary" disabled={loading}>
-        {loading ? 'Comparing routes' : 'Compare routes'}
+        {loading ? 'Comparing...' : 'Compare routes'}
       </button>
       {message && <p className="hint-error">{message}</p>}
     </form>
