@@ -101,3 +101,5 @@ says so. OSRM also takes over if Valhalla is down.
 - US, Canada and Mexico only, with departures up to 10 days ahead.
 
 Data: OpenStreetMap, Valhalla (FOSSGIS), OSRM, OpenFreeMap, Mapzen terrain tiles and Open-Meteo.
+
+Built with [Claude Code](https://claude.com/claude-code), an AI coding tool.
