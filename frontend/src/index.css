@@ -1,0 +1,622 @@
+:root {
+  --ink: #05313b;
+  --ink-soft: #48666d;
+  --sign: #064651;
+  --mist: #e9f0ef;
+  --line: #ccdad9;
+  --mint: #bfe3d6;
+  --alert: #ad0f35;
+  font-family: 'Overpass Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--mist);
+}
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+p,
+ol,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #2b8fd6;
+  outline-offset: 2px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 416px minmax(0, 1fr);
+  height: 100dvh;
+}
+.panel {
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid var(--line);
+}
+.stage {
+  position: relative;
+  min-width: 0;
+}
+/* Two classes, because MapLibre's own stylesheet loads later and sets position: relative. */
+.stage .map {
+  position: absolute;
+  inset: 0;
+  font-family: inherit;
+  background: #e4e9ea;
+}
+
+/* Trip form */
+.brand {
+  padding: 18px 20px 0;
+  background: var(--sign);
+  color: #fff;
+}
+.brand h1 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.trip {
+  display: grid;
+  grid-template-columns: 8fr 5fr;
+  gap: 12px;
+  padding: 14px 20px 20px;
+  background: var(--sign);
+  color: #fff;
+}
+.field {
+  position: relative;
+  min-width: 0;
+}
+.place {
+  grid-column: 1 / -1;
+}
+.field label,
+.trip legend {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  color: #d5e7e4;
+}
+.field input {
+  width: 100%;
+  height: 44px;
+  padding: 3px 12px 0;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+.field ul {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  padding: 4px;
+  list-style: none;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgb(5 49 59 / 0.35);
+}
+.field li {
+  padding: 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.field li[aria-selected='true'] {
+  background: var(--mist);
+}
+.hint-error {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: #ffd4c7;
+}
+.trip fieldset {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.trip fieldset input {
+  position: absolute;
+  opacity: 0;
+}
+.trip fieldset label {
+  position: relative;
+}
+.trip fieldset span {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding-top: 3px;
+  border: 1px solid #4d8089;
+  margin-left: -1px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trip fieldset label:first-of-type span {
+  border-radius: 8px 0 0 8px;
+  margin-left: 0;
+}
+.trip fieldset label:last-of-type span {
+  border-radius: 0 8px 8px 0;
+}
+.trip fieldset input:checked + span {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--ink);
+}
+.trip fieldset input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+.primary {
+  grid-column: 1 / -1;
+  height: 48px;
+  padding-top: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--sign);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.primary:hover {
+  background: var(--mint);
+}
+.primary:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* Results */
+.results {
+  padding: 16px 20px 24px;
+}
+.results:empty {
+  display: none;
+}
+.error,
+.closed,
+.note {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mist);
+}
+.error,
+.closed {
+  background: #fbe8ec;
+  color: #7d0a26;
+}
+.working-road {
+  display: block;
+  height: 6px;
+  margin: 6px 0 12px;
+  background: repeating-linear-gradient(90deg, var(--sign) 0 26px, transparent 26px 44px);
+  animation: drive 0.7s linear infinite;
+}
+@keyframes drive {
+  to {
+    background-position-x: -44px;
+  }
+}
+
+.routes {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+.route {
+  border-bottom: 1px solid var(--line);
+}
+.route:last-child {
+  border: 0;
+}
+.route-main {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+.route-main:hover,
+.route.selected:not(.best) .route-main {
+  background: var(--mist);
+}
+/* The recommendation is a highway guide sign: the one loud element on the page. */
+.route.best {
+  border: 0;
+  margin-bottom: 8px;
+}
+.route.best .route-main {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--sign);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 3px var(--sign),
+    inset 0 0 0 5px #fff;
+}
+.route-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.letter,
+.tag {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding-top: 3px;
+  border-radius: 50%;
+  background: var(--sign);
+  color: #fff;
+  font-weight: 800;
+}
+.best .letter {
+  background: #fff;
+  color: var(--sign);
+}
+.shield {
+  width: 36px;
+  height: 36px;
+}
+.shield text {
+  font-size: 15px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.best-label {
+  margin-left: auto;
+  padding: 5px 10px 2px;
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.route-time {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+.route-facts,
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 0.93rem;
+}
+.strip {
+  display: flex;
+  gap: 1px;
+  height: 10px;
+  margin: 4px 0 2px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.best .strip {
+  outline: 2px solid #fff;
+}
+.strip i {
+  flex-basis: 0;
+}
+.risk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.risk i {
+  width: 11px;
+  height: 11px;
+  margin-top: -3px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.reason {
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.35);
+}
+
+.checkpoints {
+  padding: 4px 4px 12px;
+}
+.checkpoints summary {
+  padding: 10px 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.checkpoints table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.checkpoints th {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.checkpoints th,
+.checkpoints td {
+  padding: 5px 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+.checkpoints :is(th, td):is(:nth-child(2), :nth-child(3)) {
+  text-align: left;
+}
+.checkpoints tbody tr {
+  border-top: 1px solid var(--mist);
+  cursor: pointer;
+}
+.checkpoints tbody tr:hover {
+  background: var(--mist);
+}
+.checkpoints td button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.units {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+/* Forecast dock */
+.dock {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 32px;
+  translate: -50% 0;
+  width: min(720px, calc(100% - 32px));
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(5 49 59 / 0.22);
+}
+.dock-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+div.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--mist);
+}
+div.segmented button {
+  height: 34px;
+  padding: 3px 14px 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-weight: 600;
+}
+div.segmented button[aria-pressed='true'] {
+  background: var(--sign);
+  color: #fff;
+}
+.now {
+  text-align: right;
+  line-height: 1.2;
+}
+.now strong {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.now span {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+.timeline {
+  display: flex;
+  gap: 14px;
+}
+.play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sign);
+}
+.play:disabled {
+  opacity: 0.4;
+}
+.play svg {
+  width: 20px;
+  fill: #fff;
+  display: block;
+  margin: auto;
+}
+.slider {
+  flex: 1;
+  min-width: 0;
+}
+.slider input {
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(90deg, var(--sign) var(--done), var(--line) var(--done)) center / 100%
+    6px no-repeat;
+  cursor: pointer;
+}
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--sign);
+  border-radius: 50%;
+  background: #fff;
+}
+.slider input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 5px solid var(--sign);
+  border-radius: 50%;
+  background: #fff;
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.legend .ramp {
+  height: 8px;
+  border-radius: 4px;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+.levels b {
+  font-weight: 600;
+}
+.levels small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+/* Things on the map */
+.tag {
+  border: 2px solid #fff;
+  background: var(--ink-soft);
+  cursor: pointer;
+}
+.tag.active {
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  background: var(--sign);
+  font-size: 1.15rem;
+}
+.end {
+  width: 16px;
+  height: 16px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+}
+.end.finish {
+  border-radius: 3px;
+}
+.truck {
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2305313b'%3E%3Cpath d='M2 6h12v10H2zM15 9h4l3 4v3h-7z'/%3E%3Ccircle cx='7' cy='17.500' r='2.300'/%3E%3Ccircle cx='18' cy='17.500' r='2.300'/%3E%3C/svg%3E")
+    center / 22px no-repeat;
+  pointer-events: none;
+}
+.stage .map .maplibregl-popup-content {
+  padding: 12px 14px 9px;
+  border-radius: 10px;
+  font-family: inherit;
+  color: var(--ink);
+}
+.card {
+  display: grid;
+  gap: 2px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.card strong {
+  padding-left: 10px;
+  border-left: 6px solid var(--risk);
+  font-size: 1rem;
+}
+
+@media (max-width: 860px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .panel {
+    display: contents;
+  }
+  .brand,
+  .trip {
+    order: 0;
+  }
+  .stage {
+    order: 1;
+  }
+  .results {
+    order: 2;
+    background: #fff;
+  }
+  .stage .map {
+    position: relative;
+    height: 52dvh;
+    min-height: 320px;
+  }
+  .dock {
+    position: static;
+    translate: none;
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--line);
+  }
+  div.segmented button {
+    height: 40px;
+    padding-inline: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-road {
+    animation: none;
+  }
+}

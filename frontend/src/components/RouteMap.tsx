@@ -1,0 +1,295 @@
+import {
+  Map as MapLibre,
+  Marker,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type CanvasSource,
+  type ExpressionSpecification,
+  type GeoJSONSource,
+} from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Focus } from '../App'
+import { dayTime } from '../format'
+import { decodePolyline, labelPosition, truckPosition, type LonLat } from '../geo'
+import { createHeatField } from '../heatField'
+import { riskName, RISKS, routeLetter } from '../risk'
+import type { Feature, FeatureCollection } from 'geojson'
+import type { Checkpoint, HeatCell, HeatLayer, Plan } from '../types'
+
+setWorkerUrl(workerUrl)
+
+const BASE_STYLE = 'https://tiles.openfreemap.org/styles/positron'
+const NORTH_AMERICA: [LonLat, LonLat] = [
+  [-124, 25],
+  [-67, 49],
+]
+
+const riskColor = [
+  'match',
+  ['get', 'risk'],
+  ...RISKS.flatMap(({ color }, i) => [i, color]),
+  RISKS[0].color,
+] as unknown as ExpressionSpecification
+
+interface Props {
+  plan: Plan | null
+  heat: HeatCell[] | null
+  layer: HeatLayer
+  hour: number
+  selected: number
+  focus: Focus | null
+  onSelect: (route: number) => void
+}
+
+const collection = (features: Feature[]): FeatureCollection => ({
+  type: 'FeatureCollection',
+  features,
+})
+
+export default function RouteMap(props: Props) {
+  const { plan, heat, layer, hour, selected, focus, onSelect } = props
+  const container = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<MapLibre | null>(null)
+
+  // Decoding the road geometry once per plan keeps the slider cheap.
+  const paths = useMemo(
+    () => plan?.routes.map((r) => r.checkpoints.map((c) => decodePolyline(c.path))) ?? [],
+    [plan],
+  )
+  const field = useMemo(() => (plan ? createHeatField(plan) : null), [plan])
+
+  // One map for the life of the page.
+  useEffect(() => {
+    const instance = new MapLibre({
+      container: container.current!,
+      style: BASE_STYLE,
+      bounds: NORTH_AMERICA,
+      attributionControl: { compact: true, customAttribution: 'Weather by Open-Meteo.com' },
+    })
+    instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    instance.dragRotate.disable()
+    instance.touchZoomRotate.disableRotation()
+    instance.on('load', () => {
+      addRouteLayers(instance)
+      // On phones the open credits cover the map. They stay one tap away.
+      if (instance.getContainer().clientWidth < 700) {
+        instance.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
+      }
+      setMap(instance)
+    })
+    return () => {
+      setMap(null)
+      instance.remove()
+    }
+  }, [])
+
+  // Clicks on a road pick that route. Checkpoints explain themselves.
+  useEffect(() => {
+    if (!map || !plan) return
+    const popup = new Popup({ closeButton: false, offset: 12, maxWidth: '260px' })
+    const pointer = (on: boolean) => () => (map.getCanvas().style.cursor = on ? 'pointer' : '')
+    const show = (index: number, checkpoint: number) => {
+      const c = plan.routes[index].checkpoints[checkpoint]
+      popup.setLngLat([c.lon, c.lat]).setDOMContent(checkpointCard(c)).addTo(map)
+    }
+    const subscriptions = [
+      map.on('click', 'roads-hit', (event) => {
+        const route = event.features?.[0].properties.route
+        if (route !== undefined) onSelect(route)
+      }),
+      map.on('mouseenter', 'roads-hit', pointer(true)),
+      map.on('mouseleave', 'roads-hit', pointer(false)),
+      map.on('mousemove', 'checkpoints-active', (event) => {
+        const { route, index } = event.features![0].properties
+        show(route, index)
+      }),
+      map.on('click', 'checkpoints-active', (event) => {
+        const { route, index } = event.features![0].properties
+        show(route, index)
+      }),
+      map.on('mouseleave', 'checkpoints-active', () => popup.remove()),
+    ]
+    if (focus) {
+      const c = plan.routes[focus.route].checkpoints[focus.checkpoint]
+      map.easeTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), 7) })
+      show(focus.route, focus.checkpoint)
+    }
+    return () => {
+      subscriptions.forEach((s) => s.unsubscribe())
+      popup.remove()
+    }
+  }, [map, plan, focus, onSelect])
+
+  // Roads, checkpoints and the start and end of the trip.
+  useEffect(() => {
+    if (!map) return
+    const routes = plan?.routes ?? []
+    ;(map.getSource('roads') as GeoJSONSource).setData(
+      collection(
+        routes.flatMap((r, route) =>
+          r.checkpoints.map((c, i) => ({
+            type: 'Feature',
+            properties: { route, risk: c.risk },
+            geometry: { type: 'LineString', coordinates: paths[route][i] },
+          })),
+        ),
+      ),
+    )
+    ;(map.getSource('checkpoints') as GeoJSONSource).setData(
+      collection(
+        routes.flatMap((r, route) =>
+          r.checkpoints.map((c, index) => ({
+            type: 'Feature',
+            properties: { route, index, risk: c.risk },
+            geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+          })),
+        ),
+      ),
+    )
+    if (!plan) return
+
+    const points = paths.flat(2)
+    const lons = points.map((p) => p[0])
+    const lats = points.map((p) => p[1])
+    const wide = map.getContainer().clientWidth > 700
+    map.fitBounds(
+      [
+        [min(lons), min(lats)],
+        [max(lons), max(lats)],
+      ],
+      { padding: { top: 50, bottom: wide ? 220 : 40, left: 50, right: 50 }, duration: 900 },
+    )
+    const ends = [paths[0][0][0], paths[0].at(-1)!.at(-1)!]
+    const markers = ends.map((at, i) => addMarker(map, at, `end ${i ? 'finish' : 'start'}`, ''))
+    return () => markers.forEach((m) => m.remove())
+  }, [map, plan, paths])
+
+  // The selected route is drawn wide and on top.
+  useEffect(() => {
+    if (!map) return
+    const chosen: ExpressionSpecification = ['==', ['get', 'route'], selected]
+    for (const id of ['roads-active-edge', 'roads-active', 'checkpoints-active']) {
+      map.setFilter(id, chosen)
+    }
+    for (const id of ['roads-idle-edge', 'roads-idle', 'checkpoints-idle']) {
+      map.setFilter(id, ['!', chosen])
+    }
+    if (!plan) return
+    const labels = plan.routes.map((_, i) => {
+      const active = i === selected ? ' active' : ''
+      const marker = addMarker(map, labelPosition(plan.routes, i), `tag${active}`, routeLetter(i))
+      marker.getElement().addEventListener('click', () => onSelect(i))
+      return marker
+    })
+    return () => labels.forEach((m) => m.remove())
+  }, [map, plan, selected, onSelect])
+
+  // Truck position at the chosen hour.
+  const truck = useRef<Marker>(null)
+  useEffect(() => {
+    if (!map || !plan) return
+    truck.current = addMarker(map, paths[0][0][0], 'truck', '')
+    return () => {
+      truck.current?.remove()
+    }
+  }, [map, plan, paths])
+  useEffect(() => {
+    if (map && plan) {
+      truck.current?.setLngLat(truckPosition(plan.routes[selected], paths[selected], hour * 3600))
+    }
+  }, [map, plan, paths, selected, hour])
+
+  // The heatmap image sits under the roads and the place names.
+  useEffect(() => {
+    if (!map || !field || !heat) return
+    map.addSource('heat', {
+      type: 'canvas',
+      canvas: field.canvas,
+      coordinates: field.corners,
+      animate: false,
+    })
+    map.addLayer(
+      { id: 'heat', type: 'raster', source: 'heat', paint: { 'raster-fade-duration': 0 } },
+      map.getStyle().layers.find((l) => l.type === 'symbol')?.id ?? 'roads-idle-edge',
+    )
+    return () => {
+      map.removeLayer('heat')
+      map.removeSource('heat')
+    }
+  }, [map, field, heat])
+  useEffect(() => {
+    if (!map || !field || !heat || !plan) return
+    field.draw(heat, layer, hour, plan.thresholds)
+    // play then pause copies the canvas to the GPU once, without a permanent render loop.
+    const source = map.getSource<CanvasSource>('heat')
+    source?.play()
+    source?.pause()
+    map.triggerRepaint()
+  }, [map, field, heat, layer, hour, plan])
+
+  return <div className="map" ref={container} role="region" aria-label="Route map" />
+}
+
+// Spreading thousands of coordinates into Math.min can overflow the call stack.
+const min = (values: number[]) => values.reduce((a, b) => Math.min(a, b))
+const max = (values: number[]) => values.reduce((a, b) => Math.max(a, b))
+
+function addRouteLayers(map: MapLibre) {
+  map.addSource('roads', { type: 'geojson', data: collection([]) })
+  map.addSource('checkpoints', { type: 'geojson', data: collection([]) })
+  const layout = { 'line-cap': 'round', 'line-join': 'round' } as const
+  const line = (id: string, color: string | ExpressionSpecification, width: number, opacity = 1) =>
+    map.addLayer({
+      id,
+      type: 'line',
+      source: 'roads',
+      layout,
+      paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity },
+    })
+  const dots = (id: string, radius: number, stroke: number) =>
+    map.addLayer({
+      id,
+      type: 'circle',
+      source: 'checkpoints',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, radius * 0.45, 8, radius],
+        'circle-color': riskColor,
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': stroke,
+      },
+    })
+  line('roads-idle-edge', '#fff', 6)
+  line('roads-idle', riskColor, 3, 0.75)
+  dots('checkpoints-idle', 3.5, 1)
+  line('roads-active-edge', '#05313b', 9)
+  line('roads-active', riskColor, 5.5)
+  dots('checkpoints-active', 7, 2)
+  line('roads-hit', '#000', 18, 0)
+}
+
+function addMarker(map: MapLibre, at: LonLat, className: string, text: string) {
+  const element = document.createElement('div')
+  element.className = `marker ${className}`
+  element.textContent = text
+  return new Marker({ element }).setLngLat(at).addTo(map)
+}
+
+function checkpointCard(c: Checkpoint): HTMLElement {
+  const card = document.createElement('div')
+  card.className = 'card'
+  const row = (tag: string, text: string) => {
+    const element = document.createElement(tag)
+    element.textContent = text
+    card.append(element)
+    return element
+  }
+  const title = row('strong', c.risk ? `${riskName(c.risk)} risk from ${c.cause}` : 'Low risk')
+  title.style.setProperty('--risk', RISKS[c.risk].color)
+  row('span', `Mile ${Math.round(c.mile)}, arriving ${dayTime(c.eta)} ${c.zone}`)
+  row('span', `Wind ${Math.round(c.wind)} mph, gusts ${Math.round(c.gust)}`)
+  row('span', `Rain ${c.rain.toFixed(2)} in/hr, snow ${c.snow.toFixed(1)} in/hr`)
+  return card
+}
