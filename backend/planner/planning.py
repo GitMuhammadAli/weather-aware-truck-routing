@@ -245,6 +245,7 @@ def corridor(routes: list[Route]) -> tuple[float, list[Point]]:
 
 def heatmap(cells: list[Point], start: datetime, load_lb: float) -> dict:
     """Weather and risk at every cell for each hour from departure to +48 h."""
+    check_departure(start)
     first = start.timestamp()
     forecasts = fetch_forecasts(set(cells), first, first + HEATMAP_HOURS * HOUR)
     rows = []

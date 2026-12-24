@@ -90,6 +90,7 @@ says so. OSRM also takes over if Valhalla is down.
   about 7 miles (wider on very long trips) to stay under it. If the limit is hit, the app says so
   and the heatmap retries on its own.
 - The cache is per server process. A shared cache such as Redis would be the next step.
+- Place search covers cities and ZIP codes, not street addresses.
 - US, Canada and Mexico only, with departures up to 10 days ahead.
 
-Data: OpenStreetMap, Valhalla (FOSSGIS), OSRM, Photon, OpenFreeMap and Open-Meteo.
+Data: OpenStreetMap, Valhalla (FOSSGIS), OSRM, OpenFreeMap and Open-Meteo.

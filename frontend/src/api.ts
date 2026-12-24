@@ -47,32 +47,29 @@ export async function fetchHeatmap(plan: Plan, loadLb: number, signal: AbortSign
   return (await post<{ cells: HeatCell[] }>('/api/heatmap', body, signal)).cells
 }
 
-interface PhotonFeature {
-  geometry: { coordinates: [number, number] }
-  properties: Partial<
-    Record<'type' | 'name' | 'housenumber' | 'street' | 'city' | 'state' | 'countrycode', string>
-  >
+interface GeocodingResult {
+  name: string
+  admin1?: string
+  country_code?: string
+  feature_code?: string
+  latitude: number
+  longitude: number
 }
 
-/** Place search. Called from the browser so each user has their own rate limit. */
+/** City and ZIP code search. Called from the browser so each user has their own rate limit. */
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<Place[]> {
-  const params = new URLSearchParams({
-    q: query,
-    limit: '8',
-    lang: 'en',
-    bbox: '-170,14,-52,72',
-  })
-  const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal })
-  if (!response.ok) throw new Error('Place search is not available right now.')
-  const { features } = (await response.json()) as { features: PhotonFeature[] }
-  const places = features
-    .filter(({ properties }) => ['US', 'CA', 'MX'].includes(properties.countrycode ?? ''))
-    // Cities first: "Cheyenne" should not start with a shop in Cheyenne.
-    .sort((a, b) => Number(b.properties.type === 'city') - Number(a.properties.type === 'city'))
-    .map(({ geometry, properties: p }) => {
-      const name = p.name ?? [p.housenumber, p.street].filter(Boolean).join(' ')
-      const label = [...new Set([name, p.city, p.state].filter(Boolean))].join(', ')
-      return { label, lat: geometry.coordinates[1], lon: geometry.coordinates[0] }
-    })
+  const params = new URLSearchParams({ name: query, count: '50', language: 'en' })
+  const url = `https://geocoding-api.open-meteo.com/v1/search?${params}`
+  const response = await fetch(url, { signal }).catch(() => null)
+  if (!response?.ok) throw new Error('Place search is not available right now. Try again soon.')
+  const { results = [] } = (await response.json()) as { results?: GeocodingResult[] }
+  const places = results
+    // Towns and cities only (feature codes PPL...), not airports or lakes.
+    .filter((r) => ['US', 'CA', 'MX'].includes(r.country_code ?? '') && r.feature_code?.startsWith('PPL'))
+    .map((r) => ({
+      label: [r.name, r.admin1].filter(Boolean).join(', '),
+      lat: r.latitude,
+      lon: r.longitude,
+    }))
   return places.filter((p, i) => places.findIndex((q) => q.label === p.label) === i).slice(0, 5)
 }

@@ -1,6 +1,7 @@
 """One shared HTTP session for the free public APIs, with retries."""
 
 import logging
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -37,7 +38,7 @@ def fetch_json(method: str, url: str, user_message: str, **kwargs):
         response.raise_for_status()
         return response.json()
     except requests.RequestException as error:
-        # Not str(error): it repeats the full URL, which can hold hundreds of coordinates.
-        detail = error.response.text[:200] if error.response is not None else type(error).__name__
-        log.warning("%s failed: %s", url, detail)
+        # Host and status only: the full URL holds the coordinates of someone's trip.
+        status = error.response.status_code if error.response is not None else type(error).__name__
+        log.warning("%s failed: %s", urlsplit(url).netloc, status)
         raise ProviderError(user_message) from error

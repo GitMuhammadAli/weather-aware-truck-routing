@@ -207,6 +207,16 @@ class PlanApiTest(SimpleTestCase):
         self.assertEqual(self.post(origin={"lat": 51.5, "lon": 0}).status_code, 400)
         self.assertEqual(self.post(destination=self.body["origin"]).status_code, 400)
 
+    def test_heatmap_refuses_dates_outside_the_forecast(self):
+        body = {"cells": [{"lat": 40, "lon": -104}], "load_lb": 0}
+        for start in ("2020-01-01T00:00:00Z", "2099-01-01T00:00:00Z"):
+            with patch.object(planning, "fetch_forecasts") as fetch:
+                response = self.client.post(
+                    "/api/heatmap", body | {"start": start}, content_type="application/json"
+                )
+            self.assertEqual(response.status_code, 400)
+            fetch.assert_not_called()
+
     def test_provider_outage_is_a_clear_502(self):
         with (
             patch.object(planning, "timezone_at", side_effect=ProviderError("Try again.")),

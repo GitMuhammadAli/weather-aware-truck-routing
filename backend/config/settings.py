@@ -30,5 +30,5 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     # The routing and weather APIs are free public services: do not let one client flood them.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "40/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "20/min"},
 }

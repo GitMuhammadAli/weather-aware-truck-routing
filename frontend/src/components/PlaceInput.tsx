@@ -57,7 +57,7 @@ export function PlaceInput({ label, value, onChange }: Props) {
         aria-activedescendant={showing ? `${id}-${active}` : undefined}
         aria-autocomplete="list"
         autoComplete="off"
-        placeholder="City or address"
+        placeholder="City or ZIP code"
         required
         value={text}
         onChange={(event) => {
