@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { fetchHeatmap, fetchPlan } from './api'
 import { ForecastBar } from './components/ForecastBar'
 import { RouteList } from './components/RouteList'
+import { Scene } from './components/Scene'
 import { TripForm } from './components/TripForm'
 import type { HeatCell, HeatLayer, Plan, Trip } from './types'
 
@@ -41,6 +42,7 @@ export default function App() {
       setFocus(null)
       setHour(0)
       setSelected(result.recommended ?? 0)
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // on phones the answer is at the top
     } catch (reason) {
       if (controller.signal.aborted) return
       setPlan(null)
@@ -86,7 +88,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="panel">
-        <h1>Weather-aware truck routing</h1>
+        <Scene plan={plan} hour={hour} />
         <TripForm onSubmit={compare} loading={loading} hasPlan={plan !== null} />
         <div className="results" aria-live="polite" aria-busy={loading}>
           {error && (
@@ -98,12 +100,15 @@ export default function App() {
             <p className="working">Finding routes and checking the weather along each one.</p>
           )}
           {plan && trip && !loading && (
-            <RouteList
-              plan={plan}
-              selected={selected}
-              onSelect={selectRoute}
-              onFocus={setFocus}
-            />
+            // The lane trucks read this variable, so moving them never re-renders the table.
+            <div style={{ '--driven': hour * 3600 } as React.CSSProperties}>
+              <RouteList
+                plan={plan}
+                selected={selected}
+                onSelect={selectRoute}
+                onFocus={setFocus}
+              />
+            </div>
           )}
         </div>
       </div>

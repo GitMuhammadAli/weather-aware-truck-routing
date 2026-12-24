@@ -24,7 +24,7 @@ def straight_road(lat=40.0, degrees=2.0, hours=2.0, name="I 80"):
 
 def forecast(start, hours, wind=10.0, rain=0.0):
     flat = [0.0] * hours
-    return Forecast("America/Denver", start, [wind] * hours, flat, [rain] * hours, flat)
+    return Forecast("America/Denver", start, [wind] * hours, flat, flat, [rain] * hours, flat)
 
 
 class GeometryTest(SimpleTestCase):
@@ -108,7 +108,9 @@ class CheckpointTest(SimpleTestCase):
 
 class WeatherTest(SimpleTestCase):
     def test_lookup_uses_the_arrival_hour(self):
-        f = Forecast("UTC", 0, [10, 20, 30], [15, 25, 35], [0.0, 0.1, 0.2], [0.0, 0.0, 1.0])
+        f = Forecast(
+            "UTC", 0, [10, 20, 30], [15, 25, 35], [0, 90, 180], [0.0, 0.1, 0.2], [0.0, 0.0, 1.0]
+        )
         now = f.at(1.5 * 3600)
         self.assertEqual((now.wind, now.gust, now.rain, now.snow), (25, 35, 0.2, 1.0))
         with self.assertRaises(ProviderError):
@@ -119,6 +121,7 @@ class WeatherTest(SimpleTestCase):
             "time": [0, 3600, 7200],
             "wind_speed_10m": [1, 2, 3],
             "wind_gusts_10m": [1, 2, 3],
+            "wind_direction_10m": [0, 90, 180],
             "rain": [0.1, 0.1, 0.1],
             "showers": [0.0, 0.2, 0.0],
             "snowfall": [0, 0, 0],
@@ -147,6 +150,10 @@ class RecommendationTest(SimpleTestCase):
 
     def test_no_travel_loses_to_any_open_route(self):
         self.assertEqual(self.best((1, 0, 0, 0.1, 100), (0, 300, 90, 2.9, 9000)), 1)
+
+    def test_even_a_very_short_no_travel_stretch_closes_a_route(self):
+        self.assertEqual(self.best((0.1, 0, 0, 0.1, 100), (0, 300, 90, 2.9, 9000)), 1)
+        self.assertIsNone(self.best((0.1, 0, 0, 0.1, 100), (5, 0, 0, 1, 100)))
 
     def test_nothing_is_recommended_when_every_route_is_closed(self):
         self.assertIsNone(self.best((10, 0, 0, 1, 100), (5, 0, 0, 1, 100)))

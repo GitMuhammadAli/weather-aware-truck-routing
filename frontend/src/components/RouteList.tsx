@@ -4,6 +4,7 @@ import { dayTime, duration, miles } from '../format'
 import { RISKS, routeLetter } from '../risk'
 import type { Checkpoint, Plan, Route } from '../types'
 import { Shield } from './Shield'
+import { TruckSide } from './TruckSide'
 
 interface Props {
   plan: Plan
@@ -15,26 +16,20 @@ interface Props {
 /** Memoised: dragging the forecast slider re-renders the app many times a second. */
 export const RouteList = memo(function RouteList({ plan, selected, onSelect, onFocus }: Props) {
   const { routes, recommended, reason } = plan
-  const fastest = Math.min(...routes.map((r) => r.seconds))
-  const extra = recommended === null ? 0 : routes[recommended].seconds - fastest
+  const extra =
+    recommended === null
+      ? 0
+      : routes[recommended].seconds - Math.min(...routes.map((r) => r.seconds))
+  const slowest = Math.max(...routes.map((r) => r.seconds))
   const anyClosed = routes.some((r) => r.no_travel_miles > 0)
 
   return (
     <>
-      {recommended === null ? (
-        <div className="verdict closed" role="alert">
-          <h2>Do not travel</h2>
-          <p>{reason} Try a later departure or a lighter load.</p>
-        </div>
-      ) : (
-        <div className="verdict">
-          <h2>Take route {routeLetter(recommended)}</h2>
-          <p>
-            {reason}
-            {extra >= 60 && ` It takes ${duration(extra)} longer than the fastest route.`}
-          </p>
-        </div>
-      )}
+      <p className="reason" role={recommended === null ? 'alert' : undefined}>
+        {reason}
+        {recommended === null && ' Try a later departure or a lighter load.'}
+        {extra >= 60 && ` It takes ${duration(extra)} longer than the fastest route.`}
+      </p>
 
       {/* Columns are in the order that decides the recommendation. */}
       <table className="compare">
@@ -71,7 +66,7 @@ export const RouteList = memo(function RouteList({ plan, selected, onSelect, onF
             </tr>
             <tr>
               <td colSpan={anyClosed ? 6 : 5}>
-                <RiskStrip route={route} />
+                <Lane route={route} slowest={slowest} />
                 <span className="route-facts">
                   {miles(route.miles)}, arrives {dayTime(route.arrival)} {route.arrival_zone}
                   <span>{RISKS[route.worst].name} at worst</span>
@@ -100,13 +95,28 @@ export const RouteList = memo(function RouteList({ plan, selected, onSelect, onF
   )
 })
 
-/** The whole trip as one bar: where along the drive the risk sits. */
-function RiskStrip({ route }: { route: Route }) {
+/**
+ * The drive as a lane of road, coloured by risk. All lanes share one time scale, so
+ * the shortest lane is the fastest route and its truck gets there first.
+ */
+function Lane({ route, slowest }: { route: Route; slowest: number }) {
+  const { checkpoints, seconds } = route
+  const middle = (i: number) =>
+    i < 0 ? 0 : i >= checkpoints.length - 1 ? seconds : (checkpoints[i].seconds + checkpoints[i + 1].seconds) / 2
   return (
-    <span className="strip" aria-hidden="true">
-      {route.checkpoints.map((c) => (
-        <i key={c.mile} style={{ flexGrow: c.stretch, background: RISKS[c.risk].color }} />
-      ))}
+    <span className="lane" aria-hidden="true">
+      <span
+        className="road"
+        style={{ width: `${(seconds / slowest) * 100}%`, '--duration': seconds } as React.CSSProperties}
+      >
+        {checkpoints.map((c, i) => (
+          <i
+            key={c.mile}
+            style={{ flexGrow: middle(i) - middle(i - 1), background: RISKS[c.risk].color }}
+          />
+        ))}
+        <TruckSide />
+      </span>
     </span>
   )
 }

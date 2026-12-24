@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
-from math import hypot
+from math import ceil, hypot
 from zoneinfo import ZoneInfo
 
 from . import rules
@@ -50,9 +50,9 @@ class Score:
     @property
     def rank(self) -> tuple:
         # Rounded to what the page shows, so the choice always matches the visible numbers.
-        # No Travel comes first: a closed route must lose to any open one.
+        # No Travel comes first and is rounded up: even a short closed stretch closes the route.
         return (
-            round(self.no_travel_miles),
+            ceil(self.no_travel_miles),
             round(self.severe_miles),
             round(self.high_miles),
             round(self.average_risk, 2),
@@ -118,7 +118,7 @@ def recommend(scores: list[Score]) -> tuple[int | None, str]:
         return order[0], "It is the only route found."
     runner_up = scores[order[1]]
     reasons = (
-        f"It avoids {runner_up.no_travel_miles:.0f} No Travel miles on the next best route.",
+        f"It avoids {ceil(runner_up.no_travel_miles)} No Travel miles on the next best route.",
         f"Fewest Severe miles: {best.severe_miles:.0f}, next best {runner_up.severe_miles:.0f}.",
         f"Fewest High miles: {best.high_miles:.0f}, next best {runner_up.high_miles:.0f}.",
         f"Lowest average risk: {best.average_risk:.2f}, next best {runner_up.average_risk:.2f}.",
@@ -254,6 +254,7 @@ def heatmap(cells: list[Point], start: datetime, load_lb: float) -> dict:
         rows.append(
             {
                 "wind": [round(c.wind, 1) for c in hours],
+                "direction": [c.direction for c in hours],
                 "rain": [c.rain for c in hours],
                 "snow": [c.snow for c in hours],
                 "risk": [rules.assess(c.wind, c.rain, c.snow, load_lb)[0] for c in hours],

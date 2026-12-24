@@ -23,6 +23,7 @@ OUT_OF_RANGE = "The forecast does not reach that far ahead. Choose an earlier de
 class Conditions:
     wind: float  # mph, sustained
     gust: float  # mph
+    direction: float  # degrees the wind blows FROM
     rain: float  # in/hr
     snow: float  # in/hr
 
@@ -33,6 +34,7 @@ class Forecast:
     start: int  # unix time of the first hour
     wind: list[float]
     gust: list[float]
+    direction: list[float]
     rain: list[float]
     snow: list[float]
 
@@ -51,6 +53,7 @@ class Forecast:
         return Conditions(
             wind=self.wind[i] + (self.wind[i + 1] - self.wind[i]) * share,
             gust=self.gust[i + 1],
+            direction=self.direction[i],
             rain=self.rain[i + 1],
             snow=self.snow[i + 1],
         )
@@ -90,7 +93,7 @@ def fetch_batch(places: list[Point], first: int, last: int) -> dict[Point, Forec
     params = {
         "latitude": ",".join(str(lat) for lat, _ in places),
         "longitude": ",".join(str(lon) for _, lon in places),
-        "hourly": "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall",
+        "hourly": "wind_speed_10m,wind_gusts_10m,wind_direction_10m,rain,showers,snowfall",
         "wind_speed_unit": "mph",
         "precipitation_unit": "inch",
         "timeformat": "unixtime",
@@ -115,14 +118,16 @@ def parse_forecast(answer: dict, first: int, last: int) -> Forecast:
 
     wind, gust, snow = column("wind_speed_10m"), column("wind_gusts_10m"), column("snowfall")
     rain, showers = column("rain"), column("showers")
+    direction = column("wind_direction_10m")
     expected_hours = (last - first) // HOUR + 1
-    if len(window) != expected_hours or None in (*wind, *gust, *rain, *showers, *snow):
+    if len(window) != expected_hours or None in (*wind, *gust, *direction, *rain, *showers, *snow):
         raise ProviderError(OUT_OF_RANGE)
     return Forecast(
         timezone=answer["timezone"],
         start=first,
         wind=wind,
         gust=gust,
+        direction=direction,
         # Open-Meteo splits liquid rain into large-scale rain and convective showers.
         rain=[round(a + b, 3) for a, b in zip(rain, showers, strict=True)],
         snow=snow,

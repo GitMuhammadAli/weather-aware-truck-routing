@@ -65,4 +65,4 @@ export interface Plan {
 }
 
 /** Per grid cell, one value per hour from departure to +48 h */
-export type HeatCell = Record<HeatLayer, number[]>
+export type HeatCell = Record<HeatLayer | 'direction', number[]>

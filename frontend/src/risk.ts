@@ -1,11 +1,11 @@
 import type { Condition, HeatLayer, Risk } from './types'
 
 export const RISKS: { name: string; color: string }[] = [
-  { name: 'Low', color: '#1f9d6b' },
-  { name: 'Moderate', color: '#f5c93a' },
-  { name: 'High', color: '#e8690b' },
-  { name: 'Severe', color: '#ad0f35' },
-  { name: 'No Travel', color: '#3a1458' },
+  { name: 'Low', color: '#2bb583' },
+  { name: 'Moderate', color: '#ffd447' },
+  { name: 'High', color: '#ff8426' },
+  { name: 'Severe', color: '#f0325a' },
+  { name: 'No Travel', color: '#b26bff' },
 ]
 
 export const riskName = (risk: Risk) => RISKS[risk].name
@@ -28,13 +28,13 @@ export function severity(layer: HeatLayer, value: number, edges: number[]): numb
 
 /** Heatmap colours along the 0 to 5 scale: [position, r, g, b, opacity]. */
 const STOPS = [
-  [0, 31, 157, 107, 0],
-  [0.9, 31, 157, 107, 0.24],
-  [1.3, 245, 201, 58, 0.66],
-  [2.4, 232, 105, 11, 0.76],
-  [3.4, 173, 15, 53, 0.8],
-  [4.4, 58, 20, 88, 0.86],
-  [5, 58, 20, 88, 0.9],
+  [0, 43, 181, 131, 0],
+  [0.9, 43, 181, 131, 0.26],
+  [1.3, 255, 212, 71, 0.6],
+  [2.4, 255, 132, 38, 0.72],
+  [3.4, 240, 50, 90, 0.8],
+  [4.4, 178, 107, 255, 0.86],
+  [5, 178, 107, 255, 0.9],
 ]
 
 export function heatColor(position: number): [number, number, number, number] {

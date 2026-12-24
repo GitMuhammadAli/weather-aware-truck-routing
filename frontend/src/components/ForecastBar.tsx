@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { afterDeparture, dayTime, tickLabel } from '../format'
 import { truckMile } from '../geo'
+import { skyAt } from '../sky'
 import { RISKS, UNITS } from '../risk'
 import type { HeatLayer, Plan, Route } from '../types'
 
@@ -47,7 +48,8 @@ export function ForecastBar(props: Props) {
     return () => cancelAnimationFrame(frame)
   }, [playing, onHour])
 
-  const track = useMemo(() => tripTrack(route), [route])
+  const trip = useMemo(() => tripTrack(route), [route])
+  const sky = useMemo(() => skyTrack(plan, route), [plan, route])
   const now = dayTime(afterDeparture(plan.departure, Math.round(hour)))
   const arrived = hour * 3600 >= route.seconds
   const truck = arrived
@@ -105,7 +107,7 @@ export function ForecastBar(props: Props) {
               setPlaying(false)
               onHour(Number(event.target.value))
             }}
-            style={{ '--track': track } as React.CSSProperties}
+            style={{ '--trip': trip, '--sky': sky } as React.CSSProperties}
           />
           <div className="ticks" aria-hidden="true">
             {Array.from({ length: HOURS / TICK_HOURS + 1 }, (_, i) => (
@@ -118,7 +120,13 @@ export function ForecastBar(props: Props) {
   )
 }
 
-/** The slider track doubles as the trip: the chosen route's risk while driving, grey after arrival. */
+/** Daylight along the drive, one colour per hour. */
+function skyTrack(plan: Plan, route: Route): string {
+  const colors = Array.from({ length: HOURS + 1 }, (_, h) => skyAt(plan, route, h).horizon)
+  return `linear-gradient(90deg, ${colors.join(', ')})`
+}
+
+/** The chosen route's risk while driving, then nothing after arrival. */
 function tripTrack({ checkpoints, seconds }: Route): string {
   const at = (s: number) => `${Math.min((s / 3600 / HOURS) * 100, 100).toFixed(2)}%`
   const stops = checkpoints.map((c, i) => {
@@ -126,7 +134,7 @@ function tripTrack({ checkpoints, seconds }: Route): string {
     const to = i < checkpoints.length - 1 ? (c.seconds + checkpoints[i + 1].seconds) / 2 : seconds
     return `${RISKS[c.risk].color} ${at(from)} ${at(to)}`
   })
-  return `linear-gradient(90deg, ${stops.join(', ')}, #d5dbe0 ${at(seconds)})`
+  return `linear-gradient(90deg, ${stops.join(', ')}, transparent ${at(seconds)})`
 }
 
 function Legend({ layer, edges }: { layer: HeatLayer; edges: number[] | null }) {
